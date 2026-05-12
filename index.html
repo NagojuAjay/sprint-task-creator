@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Gainwell | Sprint Task Creator</title>
+
+<style>
+body{
+  font-family:"Segoe UI",Arial,sans-serif;
+  margin:0;min-height:100vh;
+  background:linear-gradient(135deg,#006d5b,#00836b,#00a884,#007a66);
+}
+.header{
+  display:flex;align-items:center;gap:16px;
+  padding:16px 28px;background:rgba(0,0,0,.28);
+}
+.header img{height:40px}
+.app-title{color:#fff;font-size:24px;font-weight:700}
+
+.app{max-width:1100px;margin:20px auto 80px;padding:0 20px}
+.card{
+  background:#fff;padding:16px;border-radius:8px;
+  margin-bottom:16px;box-shadow:0 4px 14px rgba(0,0,0,.25)
+}
+
+label{font-weight:bold;display:block;margin-top:12px}
+
+/* ===== MODULE COMBO ===== */
+.combo{position:relative;width:360px}
+.combo input{width:100%;padding:6px}
+.combo-list{
+  position:absolute;top:34px;left:0;right:0;
+  background:#fff;border:1px solid #cbd5e1;
+  max-height:220px;overflow-y:auto;
+  display:none;z-index:1000
+}
+.combo-item{padding:6px 10px;cursor:pointer}
+.combo-item:hover{background:#e5edff}
+
+/* ===== FORM ===== */
+input,select,button{
+  margin-top:6px;padding:6px;width:360px
+}
+button{
+  background:#2563eb;color:#fff;border:none;
+  border-radius:4px;cursor:pointer;margin-top:14px
+}
+button.submit{background:#16a34a}
+button.submit:disabled{background:#9ca3af}
+button.clear{background:#6b7280;margin-left:10px}
+
+.radio-group{display:flex;gap:12px;margin-top:8px}
+.radio-pill{
+  display:flex;align-items:center;gap:6px;
+  padding:6px 12px;border-radius:20px;
+  border:1px solid #cbd5e1;background:#f8fafc
+}
+
+.hidden{display:none}
+.error{color:red;font-weight:bold;margin-top:10px}
+
+/* ===== TASKS ===== */
+.task{margin-left:20px;margin-top:10px}
+.task-row{display:flex;gap:8px;align-items:center;margin-top:6px}
+.task-row input{width:70px;text-align:right}
+.delete{cursor:pointer;color:red}
+.add{cursor:pointer;color:#16a34a;font-weight:bold;margin-top:8px}
+.total{font-weight:bold;margin-top:10px}
+.total.ok{color:#16a34a}
+.total.bad{color:red}
+
+/* ===== MODAL ===== */
+.modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45)}
+.modal-content{
+  background:#fff;width:480px;margin:15% auto;
+  padding:20px;border-radius:10px;text-align:center
+}
+.checkbox-item{display:flex;gap:8px;padding:6px;cursor:pointer}
+.checkbox-item:hover{background:#e5edff}
+
+.footer{
+  position:fixed;bottom:0;width:100%;
+  padding:10px;text-align:center;
+  font-size:13px;color:#fff;
+  background:rgba(0,0,0,.25)
+}
+</style>
+</head>
+
+<body>
+
+
+<div class="header">
+  <img src="gainwell-logo.png" alt="Gainwell Logo">
+  <div class="app-title">Gainwell | Sprint Task Creator</div>
+</div>
+
+
+<div class="app">
+<div class="card">
+
+<label>Module</label>
+<div class="combo">
+  <input id="moduleInput" placeholder="Type or select Module"
+         onfocus="showModules()" onkeyup="filterModules()" autocomplete="off">
+  <div id="moduleList" class="combo-list">
+    <div class="combo-item">Agent Assist</div>
+    <div class="combo-item">Automation Testing</div>
+    <div class="combo-item">Workflow Manager</div>
+    <div class="combo-item">Case Management</div>
+    <div class="combo-item">Enterprise Portal</div>
+  </div>
+</div>
+
+<label>Team</label>
+<select id="team">
+  <option value="">Select Team</option>
+  <option>1</option><option>2</option><option>3</option>
+</select>
+
+<label>Sprint (YY.S.I)</label>
+<input id="sprint" placeholder="27.1.3">
+
+<label>Work Type</label>
+<div class="radio-group">
+  <label class="radio-pill">
+    <input type="radio" name="mode" onclick="setMode('TEST')"> Testing
+  </label>
+  <label class="radio-pill">
+    <input type="radio" name="mode" onclick="setMode('DEV')"> Development
+  </label>
+</div>
+
+<div id="tagBox" class="hidden">
+  <label>Tag</label><input id="tag">
+</div>
+
+<div id="assignBox" class="hidden">
+  <label>Assigned To</label><input id="assignedTo">
+</div>
+
+<button onclick="fetchItems()">Fetch Work Items</button>
+<button class="clear" onclick="clearAll()">Clear</button>
+<div id="error" class="error"></div>
+</div>
+
+<div id="items"></div>
+</div>
+
+<div class="footer">© 2026 Gainwell Technologies. All rights reserved.</div>
+
+<!-- ADD TASK MODAL -->
+<div id="addTaskModal" class="modal">
+  <div class="modal-content">
+    <h3>Add Tasks</h3>
+    <div id="addTaskList"></div><br>
+    <button onclick="addTaskModal.style.display='none'">Cancel</button>
+    <button onclick="addSelectedTasks()">Add Selected</button>
+  </div>
+</div>
+
+<script>
+function round2(n){return Math.round((n+Number.EPSILON)*100)/100}
+
+/* MODULE COMBO */
+let selectedModule=""
+function showModules(){moduleList.style.display="block"}
+function filterModules(){
+  const v=moduleInput.value.toLowerCase()
+  let visible=false
+  document.querySelectorAll(".combo-item").forEach(i=>{
+    if(i.textContent.toLowerCase().includes(v)){
+      i.style.display="";visible=true
+    } else i.style.display="none"
+  })
+  moduleList.style.display=visible?"block":"none"
+}
+document.querySelectorAll(".combo-item").forEach(i=>{
+  i.onclick=()=>{
+    moduleInput.value=i.textContent
+    selectedModule=i.textContent
+    moduleList.style.display="none"
+  }
+})
+document.addEventListener("click",e=>{
+  if(!e.target.closest(".combo")) moduleList.style.display="none"
+})
+
+/* DATA */
+const POINTS={1:7.5,2:15,3:22.5}
+
+const TEST_TASKS=[
+ "TST: SYS: Test Requirement Analysis",
+ "TST: SYS: Test Data Preparation",
+ "AI: Test: Test Scenario Prep and Fix",
+ "AI: Test: Test Case Prep and Fix",
+ "TST: SYS: Test Case Execution",
+ "TST: SYS: Test Case Review",
+ "TST: REG: Test Case Execution"
+]
+
+const DEV_TASKS=[
+ "DEV: Analysis",
+ "DEV: Create ENV Constant",
+ "DEV: Interface Changes",
+ "DEV: Expression Rule Changes",
+ "DEV: Unit Test",
+ "DEV: Code Review",
+ "AI: Dev: TDD and Instruction File Prep and Refinement",
+ "AI: Dev: Review Generated Code and Fix",
+ "AI: Dev: Review Generated UT and Fix",
+ "AI: Dev: PR Review and Comment Fix"
+]
+
+const WORK_ITEMS=[
+ {id:"US-12345",title:"Payment Workflow Enhancement"},
+ {id:"US-12378",title:"Eligibility Rules Optimization"},
+ {id:"BUG-45901",title:"Provider Portal Regression Fix"}
+]
+
+let mode=null,store={},submitTracker={},activeWi=null
+
+function setMode(m){
+  mode=m
+  tagBox.classList.toggle("hidden",m!=="TEST")
+  assignBox.classList.toggle("hidden",m!=="DEV")
+  tag.value="";assignedTo.value=""
+}
+
+function fetchItems(){
+  error.textContent="";items.innerHTML=""
+  if(!selectedModule)return error.textContent="Select Module"
+  if(!team.value)return error.textContent="Select Team"
+  if(!/^\d{2}\.\d+\.\d+$/.test(sprint.value))
+    return error.textContent="Invalid Sprint"
+  if(mode==="TEST"&&!tag.value.trim())
+    return error.textContent="Tag required"
+  if(mode==="DEV"&&!assignedTo.value.trim())
+    return error.textContent="Assigned To required"
+
+  WORK_ITEMS.forEach(w=>{
+    items.innerHTML+=`
+      <div class="card">
+        <strong>${w.id}</strong> - ${w.title}
+        <label>Story Points</label>
+        <select onchange="createTasks('${w.id}',this.value)">
+          <option value="">Select</option>
+          ${Object.keys(POINTS).map(p=>`<option>${p}</option>`).join("")}
+        </select>
+        <div id="tasks-${w.id}"></div>
+      </div>`
+  })
+}
+
+function createTasks(wi,p){
+  const total=POINTS[p]
+  const all=(mode==="TEST"?TEST_TASKS:DEV_TASKS)
+  const per=round2(total/all.length)
+  store[wi]={total,all,tasks:all.map(t=>({name:t,hours:per}))}
+  renderTasks(wi)
+}
+
+function renderTasks(wi){
+  const s=store[wi]
+  const d=document.getElementById(`tasks-${wi}`)
+  d.innerHTML="<div class='task'>"
+  s.tasks.forEach((t,i)=>{
+    d.innerHTML+=`
+      <div class="task-row">
+        ${t.name}
+        <input type="number" step="0.25" value="${t.hours}"
+          oninput="updateHour('${wi}',${i},this.value)">
+        <span class="delete" onclick="removeTask('${wi}',${i})">🗑️</span>
+      </div>`
+  })
+  if(s.tasks.length<s.all.length)
+    d.innerHTML+=`<div class="add" onclick="openAdd('${wi}')">➕ Add Task</div>`
+  d.innerHTML+=`
+    <div id="total-${wi}" class="total"></div>
+    <button id="save-${wi}" class="submit" disabled
+      onclick="saveSubmit('${wi}')">Save & Submit</button>
+  </div>`
+  validateTotal(wi)
+}
+
+function updateHour(wi,i,v){
+  store[wi].tasks[i].hours=round2(parseFloat(v)||0)
+  validateTotal(wi)
+}
+
+function removeTask(wi,i){store[wi].tasks.splice(i,1);renderTasks(wi)}
+
+function openAdd(wi){
+  activeWi=wi
+  addTaskList.innerHTML=""
+  store[wi].all.filter(t=>!store[wi].tasks.some(x=>x.name===t))
+    .forEach(t=>addTaskList.innerHTML+=`
+      <div class="checkbox-item">
+        <input type="checkbox" value="${t}"> ${t}
+      </div>`)
+  addTaskModal.style.display="block"
+}
+
+function addSelectedTasks(){
+  [...addTaskList.querySelectorAll("input:checked")]
+    .forEach(c=>store[activeWi].tasks.push({name:c.value,hours:0}))
+  addTaskModal.style.display="none"
+  renderTasks(activeWi)
+}
+
+function validateTotal(wi){
+  const s=store[wi]
+  const sum=round2(s.tasks.reduce((a,b)=>a+b.hours,0))
+  const t=document.getElementById(`total-${wi}`)
+  const b=document.getElementById(`save-${wi}`)
+  t.textContent=`Total Hours: ${sum} / ${s.total}`
+  if(sum===round2(s.total)){t.className="total ok";b.disabled=false}
+  else{t.className="total bad";b.disabled=true}
+}
+
+function saveSubmit(wi){
+  if(!submitTracker[wi]) submitTracker[wi]={TEST:false,DEV:false}
+  if(submitTracker[wi][mode]){
+    alert(`${mode==="TEST"?"Testing":"Development"} Tasks are already added for ${wi}`)
+  }else{
+    submitTracker[wi][mode]=true
+    alert(`${mode==="TEST"?"Testing":"Development"} Tasks are added successfully for ${wi}`)
+  }
+}
+
+function clearAll(){
+  moduleInput.value="";selectedModule=""
+  team.value="";sprint.value=""
+  tag.value="";assignedTo.value=""
+  items.innerHTML="";error.textContent=""
+  store={};submitTracker={};mode=null
+  tagBox.classList.add("hidden");assignBox.classList.add("hidden")
+  document.querySelectorAll('input[name="mode"]').forEach(r=>r.checked=false)
+}
+</script>
+
+</body>
+</html>
